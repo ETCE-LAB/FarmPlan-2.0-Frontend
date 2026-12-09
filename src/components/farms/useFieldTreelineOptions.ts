@@ -30,7 +30,7 @@ export function useFieldTreelineOptions(field: Field | null) {
   }, []);
 
   const fieldId = field?.id ?? null;
-  
+
   useEffect(() => flush, [fieldId, flush]);
 
   const options =
