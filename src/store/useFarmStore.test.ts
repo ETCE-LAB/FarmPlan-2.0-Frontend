@@ -19,6 +19,7 @@ const newField = (id: string, farmId = 'farm-2'): Field => {
     cropType: null,
     irrigation: 'none',
     autoSpacing: false,
+    treelineOptions: null,
   };
 };
 

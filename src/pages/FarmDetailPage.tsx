@@ -11,12 +11,13 @@ import { farmToMeta, metaToInput, type FarmMeta } from '@farm/components/farms/f
 import { FieldDetailsForm } from '@farm/components/farms/FieldDetailsForm';
 import { GeoJsonImportButton } from '@farm/components/farms/GeoJsonImportButton';
 import { TreelinePanel } from '@farm/components/farms/TreelinePanel';
+import { useFieldTreelineOptions } from '@farm/components/farms/useFieldTreelineOptions';
 import { FieldsMapEditor, type EditorField } from '@farm/components/map/FieldsMapEditor';
 import { useFormat } from '@farm/lib/format';
 import { downloadJson, slugify } from '@farm/lib/download';
 import { netAreaM2, partsToMultiPolygon, polygonAreaM2 } from '@farm/lib/geo';
 import { exportFarmGeoJson, type ImportedField } from '@farm/lib/geojsonIO';
-import { generateTreelines, type TreelineOptions } from '@farm/lib/treelines';
+import { generateTreelines } from '@farm/lib/treelines';
 import { FIELD_ATTRIBUTE_DEFAULTS } from '@farm/lib/fields';
 import { cn, createId } from '@farm/lib/utils';
 import * as farmSync from '@farm/store/farmSync';
@@ -24,13 +25,6 @@ import { useFarmStore } from '@farm/store/useFarmStore';
 import { confirmAction, showToast } from '@farm/store/useUiStore';
 import type { Farm, Field } from '@farm/types';
 import NotFoundPage from './NotFoundPage';
-
-const DEFAULT_TREELINE_OPTIONS: TreelineOptions = {
-  orientationDeg: 90,
-  rowSpacingM: 12,
-  edgeBufferM: 2,
-  inRowSpacingM: 2,
-};
 
 function MasterDataCard({ farm }: { farm: Farm }) {
   const { t } = useTranslation();
@@ -105,8 +99,6 @@ export default function FarmDetailPage() {
   const farmsStatus = useFarmStore((s) => s.farmsStatus);
   const allFields = useFarmStore((s) => s.fields);
 
-  const [treelineOptions, setTreelineOptions] = useState(DEFAULT_TREELINE_OPTIONS);
-  const [showTreelines, setShowTreelines] = useState(true);
   const [importCount, setImportCount] = useState(0);
 
   const fields = useMemo(() => allFields.filter((f) => f.farmId === farmId), [allFields, farmId]);
@@ -141,12 +133,14 @@ export default function FarmDetailPage() {
     if (resolved !== selectedFieldId && fields.some((f) => f.id === resolved)) selectField(resolved);
   }, [fields, selectedFieldId, selectField]);
 
+  const treelines = useFieldTreelineOptions(selectedField);
+  const treelineOptions = treelines.options;
   const preview = useMemo(
     () =>
-      selectedField?.geometry && showTreelines
+      selectedField?.geometry && treelineOptions.showOnMap
         ? generateTreelines(selectedField.geometry, selectedField.excludedZones, treelineOptions)
         : null,
-    [selectedField, showTreelines, treelineOptions],
+    [selectedField, treelineOptions],
   );
   const treelineGeometries = useMemo(() => preview?.segments.map((s) => s.geometry) ?? [], [preview]);
 
@@ -316,9 +310,8 @@ export default function FarmDetailPage() {
           <TreelinePanel
             fieldName={selectedField?.name ?? null}
             options={treelineOptions}
-            onChange={setTreelineOptions}
-            enabled={showTreelines}
-            onToggle={setShowTreelines}
+            onChange={treelines.setOptions}
+            onToggle={treelines.setShowOnMap}
             preview={preview}
           />
         </div>

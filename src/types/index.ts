@@ -42,6 +42,14 @@ export interface Farm {
 
 export type Irrigation = 'none' | 'drip' | 'sprinkler' | 'flood' | 'other';
 
+export interface FieldTreelineOptions {
+  orientationDeg: number;
+  rowSpacingM: number;
+  edgeBufferM: number;
+  inRowSpacingM: number;
+  showOnMap: boolean;
+}
+
 export interface Field {
   id: string;
   farmId: string;
@@ -55,6 +63,7 @@ export interface Field {
   irrigation: Irrigation;
   /** Let planning choose plant spacing automatically (legacy "auto spacing" toggle). */
   autoSpacing: boolean;
+  treelineOptions: FieldTreelineOptions | null;
 }
 
 export type PlanStatus = 'draft' | 'active';

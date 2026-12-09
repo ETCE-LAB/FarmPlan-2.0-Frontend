@@ -151,6 +151,51 @@ describe('FarmDetailPage', () => {
     expect(Number(rowsValue())).toBe(4); // 200 m wide field, rows every 50 m
   });
 
+  it('saves the treeline settings on the field after a short pause', async () => {
+    renderFarm('/farms/farm-1?field=f-101');
+    const panel = screen.getByRole('heading', { name: 'Treeline-Vorschau' }).closest('section')!;
+    fireEvent.change(within(panel).getByLabelText('Reihenrichtung (°)'), { target: { value: '30' } });
+    fireEvent.change(within(panel).getByLabelText('Reihenabstand (m)'), { target: { value: '15' } });
+    expect(gateway.writes()).toEqual([]);
+    await waitFor(() => expect(gateway.writes()).toHaveLength(1));
+    await act(flushFarmSync);
+    expect(gateway.fields.get('f-101')!.treelineOptions).toEqual({
+      orientationDeg: 30,
+      rowSpacingM: 15,
+      edgeBufferM: 2,
+      inRowSpacingM: 2,
+      showOnMap: true,
+    });
+  });
+
+  it('saves pending treeline settings when leaving the page and restores them', async () => {
+    const view = renderFarm('/farms/farm-1?field=f-101');
+    const panel = screen.getByRole('heading', { name: 'Treeline-Vorschau' }).closest('section')!;
+    fireEvent.change(within(panel).getByLabelText('Randabstand (m)'), { target: { value: '5' } });
+    view.unmount();
+    await act(flushFarmSync);
+    expect(gateway.fields.get('f-101')!.treelineOptions).toMatchObject({ edgeBufferM: 5 });
+
+    renderFarm('/farms/farm-1?field=f-101');
+    expect(screen.getByLabelText('Randabstand (m)')).toHaveValue(5);
+  });
+
+  it('saves the map toggle immediately and keeps out-of-range input local', async () => {
+    renderFarm('/farms/farm-1?field=f-101');
+    const panel = screen.getByRole('heading', { name: 'Treeline-Vorschau' }).closest('section')!;
+    fireEvent.change(within(panel).getByLabelText('Pflanzabstand in der Reihe (m)'), { target: { value: '0.05' } });
+    fireEvent.click(within(panel).getByRole('checkbox'));
+    expect(within(panel).getByRole('checkbox')).not.toBeChecked();
+    expect(within(panel).queryByText('Reihen')).toBeNull();
+    await act(flushFarmSync);
+
+    expect(gateway.writes()).toEqual([]);
+    fireEvent.change(within(panel).getByLabelText('Pflanzabstand in der Reihe (m)'), { target: { value: '0.5' } });
+    fireEvent.click(within(panel).getByRole('checkbox'));
+    await act(flushFarmSync);
+    expect(gateway.fields.get('f-101')!.treelineOptions).toMatchObject({ inRowSpacingM: 0.5, showOnMap: true });
+  });
+
   it('deletes the farm after confirmation and navigates to the list', async () => {
     renderFarm();
     fireEvent.click(screen.getByRole('button', { name: 'Farm löschen' }));

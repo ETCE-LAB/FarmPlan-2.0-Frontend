@@ -3,25 +3,24 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '@farm/components/ui/Card';
 import { TextField } from '@farm/components/ui/FormField';
 import { useFormat } from '@farm/lib/format';
-import type { TreelineOptions, TreelinePreview } from '@farm/lib/treelines';
+import { TREELINE_RANGES, type TreelinePreview } from '@farm/lib/treelines';
+import type { FieldTreelineOptions } from '@farm/types';
 
 interface TreelinePanelProps {
   fieldName: string | null;
-  options: TreelineOptions;
-  onChange: (options: TreelineOptions) => void;
-  enabled: boolean;
-  onToggle: (enabled: boolean) => void;
+  /** Saved per field; `showOnMap` drives the checkbox. */
+  options: FieldTreelineOptions;
+  onChange: (options: FieldTreelineOptions) => void;
+  onToggle: (showOnMap: boolean) => void;
   preview: TreelinePreview | null;
 }
 
-const NUMBER_FIELDS = [
-  { key: 'orientationDeg', min: 0, max: 179, step: 1 },
-  { key: 'rowSpacingM', min: 1, max: 100, step: 0.5 },
-  { key: 'edgeBufferM', min: 0, max: 50, step: 0.5 },
-  { key: 'inRowSpacingM', min: 0.2, max: 50, step: 0.1 },
-] as const;
+const NUMBER_FIELDS = (Object.keys(TREELINE_RANGES) as (keyof typeof TREELINE_RANGES)[]).map((key) => ({
+  key,
+  ...TREELINE_RANGES[key],
+}));
 
-export function TreelinePanel({ fieldName, options, onChange, enabled, onToggle, preview }: TreelinePanelProps) {
+export function TreelinePanel({ fieldName, options, onChange, onToggle, preview }: TreelinePanelProps) {
   const { t } = useTranslation();
   const format = useFormat();
 
@@ -34,7 +33,7 @@ export function TreelinePanel({ fieldName, options, onChange, enabled, onToggle,
           <label className="flex items-center gap-2 font-semibold text-ink-soft">
             <input
               type="checkbox"
-              checked={enabled}
+              checked={options.showOnMap}
               onChange={(e) => onToggle(e.target.checked)}
               className="accent-brand-700"
             />

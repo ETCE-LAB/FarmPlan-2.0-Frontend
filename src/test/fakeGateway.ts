@@ -44,6 +44,7 @@ const FIELD_KEYS = new Set([
   'cropType',
   'irrigation',
   'autoSpacing',
+  'treelineOptions',
 ]);
 
 class FakeGateway {
@@ -138,6 +139,7 @@ class FakeGateway {
       cropType: null,
       irrigation: 'none',
       autoSpacing: false,
+      treelineOptions: null,
       ...previous,
       ...data,
       id,

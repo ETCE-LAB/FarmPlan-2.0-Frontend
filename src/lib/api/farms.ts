@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { multiPolygonSchema, polygonSchema } from '@farm/lib/schemas';
 import type { Farm, Field } from '@farm/types';
+import { TREELINE_RANGES } from '@farm/lib/treelines';
 import { apiRequest, fetchAllPages, noContent, type ApiResult } from './client';
 
 /*
@@ -26,6 +27,17 @@ export const apiFarmSchema = z.object({
   updatedAt: z.string(),
 });
 
+const range = (key: keyof typeof TREELINE_RANGES) =>
+  z.number().min(TREELINE_RANGES[key].min).max(TREELINE_RANGES[key].max);
+
+export const apiTreelineOptionsSchema = z.object({
+  orientationDeg: range('orientationDeg'),
+  rowSpacingM: range('rowSpacingM'),
+  edgeBufferM: range('edgeBufferM'),
+  inRowSpacingM: range('inRowSpacingM'),
+  showOnMap: z.boolean(),
+});
+
 export const apiFieldSchema = z.object({
   id: z.string().min(1),
   farmId: z.string().min(1),
@@ -37,6 +49,7 @@ export const apiFieldSchema = z.object({
   cropType: z.string().nullable().default(null),
   irrigation: z.enum(['none', 'drip', 'sprinkler', 'flood', 'other']).default('none'),
   autoSpacing: z.boolean().default(false),
+  treelineOptions: apiTreelineOptionsSchema.nullable().default(null),
   areaM2: z.number().nonnegative(),
 });
 
@@ -74,6 +87,7 @@ export function fromApiField(api: ApiField): Field {
     cropType: api.cropType,
     irrigation: api.irrigation,
     autoSpacing: api.autoSpacing,
+    treelineOptions: api.treelineOptions,
   };
 }
 
@@ -93,7 +107,7 @@ export function toApiFarm(meta: FarmMetaInput) {
 /** Writable field properties; the server rejects blank texts, so they are sent as `null`. */
 export type FieldInput = Pick<
   Field,
-  'name' | 'excludedZones' | 'soilType' | 'soilPh' | 'cropType' | 'irrigation' | 'autoSpacing'
+  'name' | 'excludedZones' | 'soilType' | 'soilPh' | 'cropType' | 'irrigation' | 'autoSpacing' | 'treelineOptions'
 > & {
   geometry: NonNullable<Field['geometry']>;
 };
@@ -109,6 +123,7 @@ export const toApiFieldInput = (field: FieldInput) => ({
   cropType: blankToNull(field.cropType),
   irrigation: field.irrigation,
   autoSpacing: field.autoSpacing,
+  treelineOptions: field.treelineOptions,
 });
 
 export type FieldPatchInput = Partial<FieldInput>;
@@ -124,6 +139,7 @@ export function toApiFieldPatch(patch: Partial<Pick<Field, keyof FieldInput>>): 
   if (patch.cropType !== undefined) body.cropType = blankToNull(patch.cropType);
   if (patch.irrigation !== undefined) body.irrigation = patch.irrigation;
   if (patch.autoSpacing !== undefined) body.autoSpacing = patch.autoSpacing;
+  if (patch.treelineOptions !== undefined) body.treelineOptions = patch.treelineOptions;
   return body as FieldPatchInput;
 }
 
