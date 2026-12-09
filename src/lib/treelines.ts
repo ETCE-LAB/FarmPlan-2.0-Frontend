@@ -1,5 +1,6 @@
 import type { LineString, MultiPolygon, Polygon, Position } from 'geojson';
 import { multiPolygonParts } from '@farm/lib/geo';
+import type { FieldTreelineOptions } from '@farm/types';
 
 export interface TreelineOptions {
   orientationDeg: number;
@@ -8,6 +9,29 @@ export interface TreelineOptions {
   inRowSpacingM: number;
   minRowLengthM?: number;
 }
+
+type TreelineSetting = 'orientationDeg' | 'rowSpacingM' | 'edgeBufferM' | 'inRowSpacingM';
+
+export const TREELINE_RANGES = {
+  orientationDeg: { min: 0, max: 179, step: 1 },
+  rowSpacingM: { min: 1, max: 100, step: 0.5 },
+  edgeBufferM: { min: 0, max: 50, step: 0.5 },
+  inRowSpacingM: { min: 0.2, max: 50, step: 0.1 },
+} as const satisfies Record<TreelineSetting, { min: number; max: number; step: number }>;
+
+export const DEFAULT_TREELINE_OPTIONS: FieldTreelineOptions = {
+  orientationDeg: 90,
+  rowSpacingM: 12,
+  edgeBufferM: 2,
+  inRowSpacingM: 2,
+  showOnMap: true,
+};
+
+export const isWithinTreelineRanges = (options: TreelineOptions) =>
+  (Object.keys(TREELINE_RANGES) as TreelineSetting[]).every((key) => {
+    const value = options[key];
+    return Number.isFinite(value) && value >= TREELINE_RANGES[key].min && value <= TREELINE_RANGES[key].max;
+  });
 
 export interface TreelineSegment {
   geometry: LineString;

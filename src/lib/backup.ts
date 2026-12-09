@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { multiPolygonSchema as multiPolygon, polygonSchema as polygon } from '@farm/lib/schemas';
+import { apiTreelineOptionsSchema } from '@farm/lib/api/farms';
 import { STORE_VERSION } from '@farm/store/migrations';
 import type { Farm, Field, PlantingPlan } from '@farm/types';
 
@@ -33,6 +34,7 @@ const fieldSchema = z.object({
   cropType: z.string().nullable().default(null),
   irrigation: z.enum(['none', 'drip', 'sprinkler', 'flood', 'other']).default('none'),
   autoSpacing: z.boolean().default(false),
+  treelineOptions: apiTreelineOptionsSchema.nullable().default(null),
 });
 
 const planSchema = z.object({

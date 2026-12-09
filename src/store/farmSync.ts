@@ -254,8 +254,8 @@ export function deleteField(id: string) {
 }
 
 const writableProps = (f: Field): FieldPatch => {
-  const { name, geometry, excludedZones, soilType, soilPh, cropType, irrigation, autoSpacing } = f;
-  return { name, geometry, excludedZones, soilType, soilPh, cropType, irrigation, autoSpacing };
+  const { name, geometry, excludedZones, soilType, soilPh, cropType, irrigation, autoSpacing, treelineOptions } = f;
+  return { name, geometry, excludedZones, soilType, soilPh, cropType, irrigation, autoSpacing, treelineOptions };
 };
 const writable = (f: Field) => JSON.stringify(farmsApi.toApiFieldPatch(writableProps(f)));
 

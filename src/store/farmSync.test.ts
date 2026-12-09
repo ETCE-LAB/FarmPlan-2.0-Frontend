@@ -34,6 +34,7 @@ const newField = (id: string): Field => {
     cropType: null,
     irrigation: 'none',
     autoSpacing: false,
+    treelineOptions: null,
   };
 };
 

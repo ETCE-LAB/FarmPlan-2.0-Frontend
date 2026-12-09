@@ -25,7 +25,18 @@ export type FarmPatch = Partial<
   >
 >;
 export type FieldPatch = Partial<
-  Pick<Field, 'name' | 'soilType' | 'soilPh' | 'geometry' | 'excludedZones' | 'cropType' | 'irrigation' | 'autoSpacing'>
+  Pick<
+    Field,
+    | 'name'
+    | 'soilType'
+    | 'soilPh'
+    | 'geometry'
+    | 'excludedZones'
+    | 'cropType'
+    | 'irrigation'
+    | 'autoSpacing'
+    | 'treelineOptions'
+  >
 >;
 
 export interface DataSnapshot {

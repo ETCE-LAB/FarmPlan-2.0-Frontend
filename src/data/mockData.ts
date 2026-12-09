@@ -67,6 +67,7 @@ function demoField(
     cropType: null,
     irrigation: 'none',
     autoSpacing: false,
+    treelineOptions: null,
   };
 }
 

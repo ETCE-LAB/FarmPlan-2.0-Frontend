@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_FARMS, INITIAL_FIELDS } from '@farm/data/mockData';
 import {
   apiFarmSchema,
+  apiTreelineOptionsSchema,
   fromApiFarm,
   listFarms,
   listFields,
@@ -62,7 +63,16 @@ describe('field mapping', () => {
       'name',
       'soilPh',
       'soilType',
+      'treelineOptions',
     ]);
+  });
+
+  it('maps treeline options and rejects values outside the server ranges', () => {
+    const options = { orientationDeg: 45, rowSpacingM: 10, edgeBufferM: 1, inRowSpacingM: 0.5, showOnMap: false };
+    expect(toApiFieldPatch({ treelineOptions: options })).toEqual({ treelineOptions: options });
+    expect(toApiFieldPatch({ treelineOptions: null })).toEqual({ treelineOptions: null });
+    expect(apiTreelineOptionsSchema.safeParse(options).success).toBe(true);
+    expect(apiTreelineOptionsSchema.safeParse({ ...options, orientationDeg: 180 }).success).toBe(false);
   });
 
   it('sends blank soil types as null, which the server requires', () => {

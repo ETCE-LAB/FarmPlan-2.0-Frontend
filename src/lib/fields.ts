@@ -10,4 +10,8 @@ export const FIELD_ATTRIBUTE_DEFAULTS = {
   cropType: null,
   irrigation: 'none',
   autoSpacing: false,
-} as const satisfies Pick<Field, 'soilType' | 'soilPh' | 'excludedZones' | 'cropType' | 'irrigation' | 'autoSpacing'>;
+  treelineOptions: null,
+} as const satisfies Pick<
+  Field,
+  'soilType' | 'soilPh' | 'excludedZones' | 'cropType' | 'irrigation' | 'autoSpacing' | 'treelineOptions'
+>;
