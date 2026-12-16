@@ -28,7 +28,7 @@ export const sessionUserSchema = z.object({
   accountType: z.enum(['user', 'guest']),
 });
 
-const authResponseSchema = z
+export const authResponseSchema = z
   .object({
     accessToken: z.string().min(1),
     tokenType: z.string(),

@@ -56,6 +56,11 @@ class FakeGateway {
   /** User ID whose refresh cookie the "browser" currently holds. */
   refreshCookie: string | null = null;
   requests: RecordedRequest[] = [];
+  /** First-start setup state, like Identity's `identity_instance` row. */
+  setupRequired = false;
+  /** Non-empty when the instance is configured with `SETUP_TOKEN`. */
+  setupToken = '';
+  publicRegistrationEnabled = true;
   private failures: { status: number; details: string[]; path?: string }[] = [];
   private counter = 0;
 
@@ -68,6 +73,9 @@ class FakeGateway {
     this.accounts = [{ user: TEST_USER, password: TEST_PASSWORD }];
     this.tokens = new Map([[TEST_TOKEN, TEST_USER.id]]);
     this.refreshCookie = null;
+    this.setupRequired = false;
+    this.setupToken = '';
+    this.publicRegistrationEnabled = true;
     const now = new Date().toISOString();
     for (const farm of INITIAL_FARMS) {
       this.farms.set(
@@ -173,7 +181,38 @@ class FakeGateway {
       const match = this.accounts.find((a) => a.user.email === body?.email && a.password === body?.password);
       return match ? json(200, this.issue(match)) : error(401);
     }
+    if (path === '/api/v1/setup' && method === 'GET') {
+      return json(200, {
+        setupRequired: this.setupRequired,
+        setupTokenRequired: this.setupRequired && Boolean(this.setupToken),
+        // Like Identity: registration counts as closed until setup is complete.
+        publicRegistrationEnabled: this.publicRegistrationEnabled && !this.setupRequired,
+      });
+    }
+    if (path === '/api/v1/setup' && method === 'POST') {
+      if (this.setupToken && body?.setupToken !== this.setupToken) return error(403, ['invalid_setup_token']);
+      if (String(body?.password ?? '').length < 12 || !String(body?.email ?? '').includes('@') || !body?.displayName) {
+        return error(422);
+      }
+      if (!this.setupRequired) return error(409, ['setup_completed']);
+      if (this.accounts.some((a) => a.user.email === body.email)) return error(409);
+      const admin: Account = {
+        user: {
+          id: `user-${this.accounts.length + 1}`,
+          email: String(body.email),
+          displayName: String(body.displayName),
+          accountType: 'user',
+        },
+        password: String(body.password),
+      };
+      this.accounts.push(admin);
+      this.setupRequired = false;
+      this.publicRegistrationEnabled = body.publicRegistrationEnabled !== false;
+      return json(201, this.issue(admin));
+    }
     if (path === '/api/v1/auth/register' && method === 'POST') {
+      if (this.setupRequired) return error(409, ['setup_required']);
+      if (!this.publicRegistrationEnabled) return error(403, ['registration_disabled']);
       const email = String(body?.email ?? '');
       if (String(body?.password ?? '').length < 12 || !email.includes('@') || !body?.displayName) return error(422);
       if (this.accounts.some((a) => a.user.email === email)) return error(409);

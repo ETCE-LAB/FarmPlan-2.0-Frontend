@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { Sidebar } from '@farm/components/shared/Sidebar';
 import { TopBar } from '@farm/components/shared/TopBar';
 import { ErrorBoundary } from '@farm/components/shared/ErrorBoundary';
@@ -9,12 +9,14 @@ import { RequireAuth } from '@farm/components/shared/RequireAuth';
 import { loadFarms, resetFarmSync } from '@farm/store/farmSync';
 import { useFarmStore } from '@farm/store/useFarmStore';
 import { loadModules, useSessionStore } from '@farm/store/useSessionStore';
+import { useSetupStore } from '@farm/store/useSetupStore';
 import OverviewPage from '@farm/pages/OverviewPage';
 import FarmListPage from '@farm/pages/FarmListPage';
 import PlantsPage from '@farm/pages/PlantsPage';
 import PlantDetailPage from '@farm/pages/PlantDetailPage';
 import SettingsPage from '@farm/pages/SettingsPage';
 import LoginPage from '@farm/pages/LoginPage';
+import SetupPage from '@farm/pages/SetupPage';
 import { useTranslation } from 'react-i18next';
 import NotFoundPage from '@farm/pages/NotFoundPage';
 
@@ -45,7 +47,28 @@ function useServerData() {
 export default function App() {
   const { pathname } = useLocation();
   const { t } = useTranslation();
+  const setupPhase = useSetupStore((s) => s.phase);
   useServerData();
+
+  // First-start setup has its own frame without navigation: nothing else works before it.
+  if (pathname === '/setup') {
+    return (
+      <>
+        <ErrorBoundary>
+          <SetupPage />
+        </ErrorBoundary>
+        <Toaster />
+      </>
+    );
+  }
+  if (setupPhase === 'required') return <Navigate to="/setup" replace />;
+  if (setupPhase === 'checking') {
+    return (
+      <output className="flex h-dvh w-screen items-center justify-center bg-surface-muted text-sm text-ink-muted">
+        {t('setup.checking')}
+      </output>
+    );
+  }
 
   return (
     <div className="flex h-dvh w-screen overflow-hidden bg-surface-muted font-sans text-ink">

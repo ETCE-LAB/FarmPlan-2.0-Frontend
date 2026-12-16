@@ -4,6 +4,7 @@ import { expectNoAxeViolations, renderWithRouter } from '@farm/test/utils';
 import { gateway, TEST_PASSWORD, TEST_USER } from '@farm/test/fakeGateway';
 import { restoreSession, useSessionStore } from '@farm/store/useSessionStore';
 import { useFarmStore } from '@farm/store/useFarmStore';
+import { useSetupStore } from '@farm/store/useSetupStore';
 import App from '@farm/App';
 import LoginPage from './LoginPage';
 
@@ -145,5 +146,40 @@ describe('protected routes', () => {
     renderWithRouter(<App />, { route: '/farms' });
     await act(restoreSession);
     expect(await screen.findByRole('heading', { level: 1, name: 'Anmelden' })).toBeInTheDocument();
+  });
+  it('explains disabled registration and stops offering it', async () => {
+    signOut();
+    gateway.publicRegistrationEnabled = false;
+    renderWithRouter(<LoginPage />, { route: '/login' });
+    fireEvent.click(screen.getByRole('button', { name: /Jetzt registrieren/ }));
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Bea' } });
+    fireEvent.change(screen.getByLabelText(/E-Mail/), { target: { value: 'bea@example.org' } });
+    fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: 'ein langes passwort' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Konto anlegen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Registrierung ist auf dieser Instanz deaktiviert.');
+    expect(useSetupStore.getState().publicRegistrationEnabled).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /Anmelden$/ }));
+    expect(screen.queryByRole('button', { name: /Jetzt registrieren/ })).not.toBeInTheDocument();
+  });
+
+  it('hides self-registration when the instance does not allow it', () => {
+    signOut();
+    act(() => useSetupStore.setState({ publicRegistrationEnabled: false }));
+    renderWithRouter(<LoginPage />, { route: '/login' });
+    expect(screen.queryByRole('button', { name: /Jetzt registrieren/ })).not.toBeInTheDocument();
+  });
+
+  it('sends users to setup when the instance turns out not to be set up', async () => {
+    signOut();
+    renderWithRouter(<App />, { route: '/login' });
+    fireEvent.click(await screen.findByRole('button', { name: /Jetzt registrieren/ }));
+    gateway.setupRequired = true;
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Bea' } });
+    fireEvent.change(screen.getByLabelText(/E-Mail/), { target: { value: 'bea@example.org' } });
+    fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: 'ein langes passwort' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Konto anlegen' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'FarmPlan einrichten' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/setup$/);
   });
 });
