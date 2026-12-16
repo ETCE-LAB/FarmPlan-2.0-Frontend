@@ -7,10 +7,11 @@ import { Card } from '@farm/components/ui/Card';
 import { Button } from '@farm/components/ui/Button';
 import { TextField } from '@farm/components/ui/FormField';
 import { guestSession, login, register } from '@farm/lib/api/auth';
-import type { ApiErrorCode } from '@farm/lib/api/client';
+import type { ApiFailure } from '@farm/lib/api/client';
 import { safeRedirectPath } from '@farm/lib/redirect';
 import { apiErrorMessage } from '@farm/store/farmSync';
 import { useSessionStore } from '@farm/store/useSessionStore';
+import { loadSetupStatus, useSetupStore } from '@farm/store/useSetupStore';
 
 type Mode = 'login' | 'register';
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const setSession = useSessionStore((s) => s.setSession);
   const expired = useSessionStore((s) => s.expired);
+  const registrationOpen = useSetupStore((s) => s.publicRegistrationEnabled);
 
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -28,7 +30,17 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const errorMessage = (code: ApiErrorCode) => {
+  const errorMessage = (failure: ApiFailure) => {
+    const code = failure.error;
+    if (failure.details?.includes('setup_required')) {
+      // The instance was reset or never set up; the app shell then leads to the wizard.
+      void loadSetupStatus();
+      return t('auth.setupPending');
+    }
+    if (failure.details?.includes('registration_disabled')) {
+      useSetupStore.setState({ publicRegistrationEnabled: false });
+      return t('auth.registrationDisabled');
+    }
     if (mode === 'login' && code === 'unauthenticated') return t('auth.invalidCredentials');
     if (mode === 'register' && code === 'conflict') return t('auth.emailTaken');
     if (code === 'validation') return t('auth.invalidInput');
@@ -46,7 +58,7 @@ export default function LoginPage() {
         : await register(email.trim(), password, displayName.trim());
     setSubmitting(false);
     if (!result.ok) {
-      setError(errorMessage(result.error));
+      setError(errorMessage(result));
       return;
     }
     setPassword('');
@@ -131,13 +143,15 @@ export default function LoginPage() {
             {submitting ? t('auth.submitting') : mode === 'login' ? t('auth.login') : t('auth.register')}
           </Button>
         </form>
-        <button
-          type="button"
-          onClick={switchMode}
-          className="mt-4 text-xs font-semibold text-brand-fg hover:underline cursor-pointer"
-        >
-          {mode === 'login' ? t('auth.toRegister') : t('auth.toLogin')}
-        </button>
+        {(registrationOpen || mode === 'register') && (
+          <button
+            type="button"
+            onClick={switchMode}
+            className="mt-4 text-xs font-semibold text-brand-fg hover:underline cursor-pointer"
+          >
+            {mode === 'login' ? t('auth.toRegister') : t('auth.toLogin')}
+          </button>
+        )}
         <div className="mt-6 pt-4 border-t border-line-subtle">
           <Button
             variant="secondary"

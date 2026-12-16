@@ -28,6 +28,7 @@ const { INITIAL_FARMS, INITIAL_FIELDS } = await import('@farm/data/mockData');
 const { useFarmStore } = await import('@farm/store/useFarmStore');
 const { useSessionStore } = await import('@farm/store/useSessionStore');
 const { useUiStore } = await import('@farm/store/useUiStore');
+const { useSetupStore } = await import('@farm/store/useSetupStore');
 const { flushFarmSync, resetFarmSync } = await import('@farm/store/farmSync');
 const { installFakeGateway, TEST_TOKEN, TEST_USER } = await import('@farm/test/fakeGateway');
 
@@ -41,6 +42,8 @@ beforeEach(async () => {
     useFarmStore.getState().setServerData(INITIAL_FARMS, INITIAL_FIELDS);
     useFarmStore.setState({ activeFarmId: INITIAL_FARMS[0].id, language: 'de', theme: 'light', baseLayer: 'osm' });
     useUiStore.setState({ toasts: [], confirmRequest: null, sidebarOpen: false });
+    // Instances in tests are set up unless a test says otherwise.
+    useSetupStore.setState({ phase: 'complete', setupTokenRequired: false, publicRegistrationEnabled: true });
   });
   await i18n.changeLanguage('de');
 });

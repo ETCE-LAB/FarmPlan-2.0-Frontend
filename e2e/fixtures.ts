@@ -4,6 +4,12 @@ import { test as base, expect, type Page } from '@playwright/test';
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.route(/tile\.openstreetmap\.org|arcgisonline\.com|opentopomap\.org/, (route) => route.abort());
+    // A local gateway may or may not be running and set up; the app is set up unless a test says otherwise.
+    await page.route('**/api/v1/setup', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { setupRequired: false, setupTokenRequired: false, publicRegistrationEnabled: true } })
+        : route.fallback(),
+    );
     await use(page);
   },
 });
