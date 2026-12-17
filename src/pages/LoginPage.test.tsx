@@ -71,16 +71,19 @@ describe('LoginPage', () => {
 });
 
 describe('guest sessions', () => {
-  it('continues as guest without account and hides the farm pages', async () => {
+  it('continues as guest without account and keeps farms local', async () => {
     signOut();
-    renderWithRouter(<App />, { route: '/login' });
+    renderWithRouter(<App />, { route: '/login?from=%2Ffarms' });
     fireEvent.click(await screen.findByRole('button', { name: 'Als Gast fortfahren' }));
     await waitFor(() => expect(useSessionStore.getState().session?.user.accountType).toBe('guest'));
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/farms$/));
+    await waitFor(() => expect(useSessionStore.getState().modules).not.toBeNull());
     const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    await waitFor(() => expect(within(nav).queryByRole('link', { name: /Farmen/ })).not.toBeInTheDocument());
+
+    expect(within(nav).getByRole('link', { name: /Farmen/ })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /Pflanzen/ })).toBeInTheDocument();
-    expect(gateway.requests.some((r) => r.path === '/api/v1/farms')).toBe(false);
+    expect(await screen.findByRole('heading', { name: 'Gastmodus: Daten nur in diesem Browser' })).toBeInTheDocument();
+    expect(gateway.requests.some((r) => /^\/api\/v1\/(farms|fields)/.test(r.path))).toBe(false);
     expect(gateway.refreshCookie).toBeNull();
   });
 
@@ -110,13 +113,17 @@ describe('protected routes', () => {
     expect(screen.getByRole('link', { name: 'Anmelden' })).toBeInTheDocument();
   });
 
-  it('tells guests that farms need an account', async () => {
+  it('lets guests open the farm pages and warns that data stays in the browser', async () => {
     const guest = { ...TEST_USER, id: 'guest-1', accountType: 'guest' as const };
     gateway.accounts.push({ user: guest, password: '' });
     gateway.tokens.set('guest', guest.id);
     act(() => useSessionStore.getState().setSession({ token: 'guest', user: guest }));
-    renderWithRouter(<App />, { route: '/farms' });
-    expect(await screen.findByText('Farmen sind nur mit einem Konto verfügbar.')).toBeInTheDocument();
+    const { container } = renderWithRouter(<App />, { route: '/farms' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Farmen & Schläge' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gastmodus: Daten nur in diesem Browser' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Daten herunterladen' })).toBeDisabled();
+    expect(await screen.findByText('Noch keine Farm angelegt.')).toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 
   it('signs out from the top bar, revokes the refresh session and clears the farms', async () => {

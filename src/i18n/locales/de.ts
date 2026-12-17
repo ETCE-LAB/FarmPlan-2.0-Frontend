@@ -108,7 +108,7 @@ export const de = {
   auth: {
     continueAsGuest: 'Als Gast fortfahren',
     guestHint:
-      'Ohne Konto kannst du den Pflanzenkatalog nutzen. Farmen und Schläge brauchen ein Konto. Die Gastsitzung endet beim Neuladen der Seite.',
+      'Ohne Konto kannst du den Pflanzenkatalog nutzen und Farmen anlegen. Farmen von Gästen werden nur in diesem Browser gespeichert, nicht auf dem Server. Die Gastsitzung endet beim Neuladen der Seite; deine Farmen sind beim nächsten Gastbesuch in diesem Browser wieder da.',
     restoring: 'Anmeldung wird geprüft …',
     title: 'Anmelden',
     registerTitle: 'Konto anlegen',
@@ -640,6 +640,17 @@ export const de = {
       newerVersion: 'Die Sicherung stammt aus einer neueren FarmPlan-Version.',
       brokenReferences: 'Die Sicherung ist unvollständig (Schläge oder Pläne ohne zugehörige Farm).',
     },
+  },
+  guest: {
+    noticeTitle: 'Gastmodus: Daten nur in diesem Browser',
+    noticeText:
+      'Deine Farmen und Schläge werden nicht auf dem Server gespeichert, sondern nur lokal in diesem Browser. Beim Löschen der Browserdaten, in einem privaten Fenster oder auf einem anderen Gerät sind sie weg. Lade deine Daten deshalb regelmäßig als Sicherung herunter.',
+    noticeAccount:
+      'Mit einem Konto werden deine Farmen dauerhaft gespeichert; eine Sicherung kannst du dort unter Einstellungen importieren.',
+    register: 'Konto anlegen',
+    download: 'Daten herunterladen',
+    storageFailed:
+      'Deine Daten konnten nicht im Browser gespeichert werden. Bitte lade sie jetzt als Sicherung herunter.',
   },
   settings: {
     preferencesTitle: 'Darstellung & Sprache',

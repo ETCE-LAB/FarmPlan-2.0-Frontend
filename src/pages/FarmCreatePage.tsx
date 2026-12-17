@@ -4,6 +4,7 @@ import type { Polygon } from 'geojson';
 import { Layers, MapPin, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@farm/components/shared/PageHeader';
+import { GuestDataNotice } from '@farm/components/farms/GuestDataNotice';
 import { Card } from '@farm/components/ui/Card';
 import { Button } from '@farm/components/ui/Button';
 import { TextField } from '@farm/components/ui/FormField';
@@ -112,6 +113,8 @@ export default function FarmCreatePage() {
         subtitle={t('pages.farmCreate.subtitle')}
         back={{ to: '/farms', label: t('nav.farms.label') }}
       />
+
+      <GuestDataNotice />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <form onSubmit={(e) => void handleSubmit(e)} className="xl:col-span-4 space-y-6">

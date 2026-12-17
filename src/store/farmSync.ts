@@ -4,7 +4,9 @@ import * as farmsApi from '@farm/lib/api/farms';
 import type { FarmMetaInput, FieldInput } from '@farm/lib/api/farms';
 import type { BackupData } from '@farm/lib/backup';
 import { polygonAreaM2 } from '@farm/lib/geo';
+import { createId } from '@farm/lib/utils';
 import type { Farm, Field } from '@farm/types';
+import { isGuestSession, readGuestFarms } from './guestFarms';
 import { useFarmStore, type FieldPatch } from './useFarmStore';
 import { useSessionStore } from './useSessionStore';
 import { showToast } from './useUiStore';
@@ -87,12 +89,40 @@ async function createFieldsOnServer(farmId: string, inputs: FieldInput[]): Promi
   return { ok: true, data: created };
 }
 
+function loadGuestFarms(): ApiResult<void> {
+  const { farms, fields } = readGuestFarms();
+  store().setServerData(farms, fields);
+  const { activeFarmId, setActiveFarmId } = store();
+  if (!farms.some((f) => f.id === activeFarmId)) setActiveFarmId(farms[0]?.id ?? null);
+  return ok;
+}
+
+function createGuestFarm(owner: string, meta: FarmMetaInput, fields: Field[]): ApiResult<Farm> {
+  const now = new Date().toISOString();
+  const farm: Farm = {
+    ...meta,
+    id: createId('farm'),
+    ownerId: owner,
+    boundary: null,
+    boundaryAreaM2: null,
+    boundaryPerimeterM: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const local = fields
+    .filter((f) => f.geometry)
+    .map((f) => ({ ...f, id: createId('field'), farmId: farm.id, areaM2: polygonAreaM2(f.geometry!) }));
+  store().addFarm(farm, local);
+  return { ok: true, data: farm };
+}
+
 export async function loadFarms(signal?: AbortSignal): Promise<ApiResult<void>> {
   const owner = ownerId();
   if (!owner) {
     store().clearServerData();
     return unauthenticated;
   }
+  if (isGuestSession()) return loadGuestFarms();
   store().setFarmsLoading();
   const farms = await farmsApi.listFarms(owner, signal);
   const fieldLists = farms.ok ? await Promise.all(farms.data.map((farm) => farmsApi.listFields(farm.id, signal))) : [];
@@ -118,6 +148,7 @@ export async function loadFarms(signal?: AbortSignal): Promise<ApiResult<void>> 
 export async function createFarm(meta: FarmMetaInput, fields: Field[]): Promise<ApiResult<Farm>> {
   const owner = ownerId();
   if (!owner) return unauthenticated;
+  if (isGuestSession()) return createGuestFarm(owner, meta, fields);
   const farm = await farmsApi.createFarm(owner, meta);
   if (!farm.ok) return farm;
   const inputs = fields.map(asInput).filter((f): f is FieldInput => f !== null);
@@ -134,6 +165,10 @@ export function saveFarmMeta(farmId: string, meta: FarmMetaInput): Promise<ApiRe
   return enqueue(farmId, async () => {
     const owner = ownerId();
     if (!owner) return unauthenticated;
+    if (isGuestSession()) {
+      store().updateFarm(farmId, meta);
+      return ok;
+    }
     const result = await farmsApi.updateFarm(owner, farmId, meta);
     if (!result.ok) return result;
     const { name, ownerName, contactEmail, location, climateZone, notes } = result.data;
@@ -182,7 +217,7 @@ export function saveFarmBoundary(farmId: string, boundary: Farm['boundary']): Pr
 
 export function deleteFarm(farmId: string): Promise<ApiResult<void>> {
   return enqueue(farmId, async () => {
-    const result = await farmsApi.deleteFarm(farmId);
+    const result = isGuestSession() ? ok : await farmsApi.deleteFarm(farmId);
     // Already gone on the server: remove it locally as well.
     if (!result.ok && result.error !== 'notFound') return result;
     store().deleteFarm(farmId);
@@ -193,6 +228,7 @@ export function deleteFarm(farmId: string): Promise<ApiResult<void>> {
 /** Creates fields that exist only locally and swaps their temporary IDs for the server UUIDs. */
 function createQueued(farmId: string, localIds: string[], originals: Map<string, Field>) {
   return enqueue(farmId, async (): Promise<ApiResult<void>> => {
+    if (isGuestSession()) return ok;
     // Use the latest local version; the field may have been edited while waiting in the queue.
     const current = localIds.map((id) => store().fields.find((f) => f.id === id) ?? originals.get(id)!);
     const pairs = current
@@ -217,6 +253,7 @@ function patchQueued(farmId: string, id: string, patch: FieldPatch) {
   const body = farmsApi.toApiFieldPatch(patch);
   if (Object.keys(body).length === 0) return Promise.resolve<ApiResult<void>>(ok);
   return enqueue(farmId, async (): Promise<ApiResult<void>> => {
+    if (isGuestSession()) return ok;
     const result = await farmsApi.updateField(resolveFieldId(id), body);
     return result.ok ? ok : fieldWriteFailed(result);
   });
@@ -224,6 +261,7 @@ function patchQueued(farmId: string, id: string, patch: FieldPatch) {
 
 function deleteQueued(farmId: string, id: string) {
   return enqueue(farmId, async (): Promise<ApiResult<void>> => {
+    if (isGuestSession()) return ok;
     const result = await farmsApi.deleteField(resolveFieldId(id));
     return result.ok || result.error === 'notFound' ? ok : fieldWriteFailed(result);
   });
@@ -312,7 +350,7 @@ export function mutateFieldsWithUndo(farmId: string, mutate: () => void, message
 
 /**
  * Imports a backup into the signed-in account as new farms. Existing farms are kept, and the server
- * assigns new IDs. Missing contact data falls back to the account.
+ * assigns new IDs (for guests, the client does). Missing contact data falls back to the account.
  */
 export async function importBackup(data: BackupData): Promise<{ created: number; failed: number }> {
   const user = useSessionStore.getState().session?.user;
