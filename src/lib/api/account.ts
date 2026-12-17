@@ -11,6 +11,7 @@ const userResponseSchema = sessionUserSchema.transform((user): SessionUser => ({
   email: user.email,
   displayName: user.displayName,
   accountType: user.accountType,
+  role: user.role,
 }));
 
 export const updateProfile = (displayName: string): Promise<ApiResult<SessionUser>> =>

@@ -9,11 +9,15 @@ import { apiRequest, noContent, type ApiResult } from './client';
 
 export type AccountType = 'user' | 'guest';
 
+/** Identity role; only used to hide UI. The backend enforces every permission itself. */
+export type UserRole = 'user' | 'moderator' | 'admin' | 'guest';
+
 export interface SessionUser {
   id: string;
   email: string;
   displayName: string;
   accountType: AccountType;
+  role?: UserRole;
 }
 
 export interface Session {
@@ -26,6 +30,7 @@ export const sessionUserSchema = z.object({
   email: z.string(),
   displayName: z.string(),
   accountType: z.enum(['user', 'guest']),
+  role: z.enum(['user', 'moderator', 'admin', 'guest']).catch('user'),
 });
 
 export const authResponseSchema = z
@@ -42,6 +47,7 @@ export const authResponseSchema = z
       email: auth.user.email,
       displayName: auth.user.displayName,
       accountType: auth.user.accountType,
+      role: auth.user.role,
     },
   }));
 

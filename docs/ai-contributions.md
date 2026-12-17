@@ -45,3 +45,12 @@ This record complements, and does not replace, the mandatory commit trailers and
 - **Assistance:** Fixed guest sessions sending the farm boundary to the gateway, which rejected it and rolled the local boundary back (failing `guestFarms.test.ts`); documented guest farms in ADR 0007 and the architecture. Model attribution for the guest farm implementation in commit `35ddf24` is not recorded here and must be added by the maintainer if it was AI-assisted.
 - **Human review:** Pending maintainer review.
 - **Validation:** `npm run check` (prettier, oxlint, typecheck, 367 Vitest tests in 31 files) and `npm run build` passed. Not run against the Compose stack; Playwright not run.
+
+## 2026-12-17 — Catalog editor: data sources, import wizard, import history
+
+- **AI-assisted:** yes.
+- **Provider/model:** Anthropic Claude Opus 5.5 (`claude-opus-5-5`) via Claude Code.
+- **Scope:** `src/pages/CatalogSourcesPage.tsx`, `src/pages/CatalogImportPage.tsx`, `src/pages/CatalogImportsPage.tsx`, `src/components/catalogImport/*`, `src/lib/api/catalogImport.ts`, `apiUpload` in `src/lib/api/client.ts`, the session `role` in `src/lib/api/auth.ts` and `src/lib/api/account.ts`, `dateTime`/`bytes` in `src/lib/format.ts`, admin-only navigation in `src/config/navigation.ts` and `Sidebar`, routes in `src/App.tsx`, locales, the upload location in `docker/40-api-proxy.sh`, and this record.
+- **Assistance:** Implemented the catalog editor screens from the design file (`Data sources`, `Import data`, `Import history`) against the backend upload contract (backend ADR 0012, commit `1baf328`): admin-only routes and navigation, streamed file upload with progress, dataset registration, validation as a dry run, publication as a reprocess, job polling and cancellation, and nginx settings for large unbuffered uploads.
+- **Human review:** Pending maintainer review.
+- **Validation:** `npm run check` (prettier, oxlint, typecheck, 367 existing Vitest tests in 31 files) and `npm run build` passed; the generated nginx upload location passed `nginx -t`. **Gaps:** no dedicated Vitest tests for the new pages, `catalogImport.ts` and `apiUpload` yet (the fake gateway lacks the import endpoints and an XHR stand-in); no axe check for the new pages; not run against the Compose stack; Playwright not run; README, roadmap and parity documents not updated.

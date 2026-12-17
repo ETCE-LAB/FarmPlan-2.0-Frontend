@@ -26,6 +26,9 @@ import NotFoundPage from '@farm/pages/NotFoundPage';
 const FarmCreatePage = lazy(() => import('@farm/pages/FarmCreatePage'));
 const FarmDetailPage = lazy(() => import('@farm/pages/FarmDetailPage'));
 const AccountPage = lazy(() => import('@farm/pages/AccountPage'));
+const CatalogSourcesPage = lazy(() => import('@farm/pages/CatalogSourcesPage'));
+const CatalogImportPage = lazy(() => import('@farm/pages/CatalogImportPage'));
+const CatalogImportsPage = lazy(() => import('@farm/pages/CatalogImportsPage'));
 
 const pageFallback = <div className="h-[60vh] rounded-md border border-line bg-surface animate-pulse" />;
 
@@ -117,6 +120,9 @@ export default function App() {
                 />
                 <Route path="/plants" element={<PlantsPage />} />
                 <Route path="/plants/:plantId" element={<PlantDetailPage />} />
+                <Route path="/catalog/sources" element={<CatalogSourcesPage />} />
+                <Route path="/catalog/import" element={<CatalogImportPage />} />
+                <Route path="/catalog/imports" element={<CatalogImportsPage />} />
                 <Route
                   path="/account"
                   element={
