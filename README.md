@@ -30,8 +30,8 @@ npm run dev          # http://localhost:3000, /api is proxied to http://localhos
 ## Status
 
 The app talks to the FarmPlan backend gateway (`/api/v1`). Sign-in, guest sessions, account management,
-farms, fields, and farm boundaries are stored on the server; see [ADR 0007](docs/decisions/0007-session-and-server-data-sync.md).
-The plant catalog, planting plans, and parts of the overview still use demo data, marked as **demo data** in the UI.
+farms, fields, and farm boundaries are stored on the server, and the plant catalog is read from the published backend catalog; see [ADR 0007](docs/decisions/0007-session-and-server-data-sync.md).
+Planting plans and parts of the overview still use demo data, marked as **demo data** in the UI.
 
 The app is being migrated from the previous FarmPlan V2 prototype in small steps.
 Already available:
@@ -40,7 +40,8 @@ Already available:
 - Login, registration, guest access, account page; navigation follows the modules enabled for the account
 - Overview dashboard: key figures, field inventory, soil lookup and yield chart
 - Undo for destructive actions, confirm dialog, toasts, error boundary
-- Plant catalog with filters and sorting in the URL, hardiness zone legend, plant details
+- Plant catalog from the backend: search in the top bar (names, synonyms, typos), family, growth habit, stratum,
+  and hardiness zone filters, keyset paging, list and grid view, plant profile by property category, hardiness zone legend
 - Farm list, farm creation and farm details with map editor (draw fields and farm boundary, GeoJSON import/export) and treeline preview
 - Settings with backup and restore
 

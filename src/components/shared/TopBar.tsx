@@ -8,9 +8,16 @@ import { useSearchParam } from '@farm/lib/useSearchParam';
 import { MAX_SEARCH_LENGTH } from '@farm/lib/api/catalog';
 import { LanguageSwitch, ThemeToggle } from './PreferenceControls';
 
+/**
+ * Page search in the top bar. It writes the `q` URL parameter, which the current list page reads
+ * (farm filter on `/` and `/farms`, server-side catalog search on `/plants`).
+ */
 function SearchInput({ pathname }: { pathname: string }) {
   const { t } = useTranslation();
   const [query, setQuery] = useSearchParam('q');
+  // The plant catalog searches on the server (names, synonyms, typos from MIN_SEARCH_LENGTH
+  // characters), so it gets its own label, placeholder, hint, and the API's length limit.
+  const catalog = pathname === '/plants';
   return (
     <div className="relative w-full max-w-96">
       <Search

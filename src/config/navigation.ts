@@ -10,7 +10,7 @@ export interface NavItem {
   group: 'main' | 'bottom';
   /** Backend module behind the page; hidden when `/v1/modules` reports it as not accessible. */
   module?: ModuleId;
-
+  /** Shows the top bar search, which writes the `q` URL parameter the page reads. */
   searchable: boolean;
 }
 

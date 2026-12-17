@@ -190,6 +190,7 @@ export default function PlantsPage() {
   const language = i18n.language as Language;
   const updateParams = useUpdateSearchParams();
 
+  // Read-only here: the search field lives in the top bar (`TopBar`) and writes `q`.
   const [query] = useSearchParam('q');
   const [family, setFamily] = useSearchParam(FACET_PARAMS.family);
   const [habit, setHabit] = useSearchParam(FACET_PARAMS.growth_habit);
