@@ -57,7 +57,7 @@ test('navigates with the mobile menu @mobile', async ({ page, isMobile }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menü öffnen' }).click();
   await page.getByRole('link', { name: 'Pflanzen-Inventar' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Pflanzen-Datenbank (Syntropie)' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pflanzenkatalog' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Menü öffnen' })).toHaveAttribute('aria-expanded', 'false');
 });
 

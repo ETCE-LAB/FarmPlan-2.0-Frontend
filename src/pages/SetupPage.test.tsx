@@ -50,7 +50,7 @@ describe('setup status', () => {
     expect(useSetupStore.getState().phase).toBe('unknown');
 
     renderWithRouter(<App />, { route: '/plants' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pflanzen-Datenbank (Syntropie)' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pflanzenkatalog' })).toBeVisible();
   });
 });
 

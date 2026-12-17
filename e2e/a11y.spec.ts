@@ -1,7 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, seedPreferences, test } from './fixtures';
 
-const ROUTES = ['/', '/farms', '/farms/new', '/farms/farm-1?field=f-101', '/plants', '/plants/p-1', '/settings'];
+const ROUTES = [
+  '/',
+  '/farms',
+  '/farms/new',
+  '/farms/farm-1?field=f-101',
+  '/plants',
+  '/plants/pl-apple',
+  '/plants?view=grid',
+  '/settings',
+];
 
 for (const theme of ['light', 'dark'] as const) {
   for (const route of ROUTES) {

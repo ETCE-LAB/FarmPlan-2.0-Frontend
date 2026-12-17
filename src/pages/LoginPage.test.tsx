@@ -106,9 +106,7 @@ describe('protected routes', () => {
   it('keeps public pages available when signed out', async () => {
     signOut();
     renderWithRouter(<App />, { route: '/plants' });
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Pflanzen-Datenbank (Syntropie)' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pflanzenkatalog' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anmelden' })).toBeInTheDocument();
   });
 

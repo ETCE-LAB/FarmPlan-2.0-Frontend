@@ -5,9 +5,10 @@ import { signOut, useSessionStore } from '@farm/store/useSessionStore';
 import { showToast, useUiStore } from '@farm/store/useUiStore';
 import { isSearchablePath } from '@farm/config/navigation';
 import { useSearchParam } from '@farm/lib/useSearchParam';
+import { MAX_SEARCH_LENGTH } from '@farm/lib/api/catalog';
 import { LanguageSwitch, ThemeToggle } from './PreferenceControls';
 
-function SearchInput() {
+function SearchInput({ pathname }: { pathname: string }) {
   const { t } = useTranslation();
   const [query, setQuery] = useSearchParam('q');
   return (
@@ -19,12 +20,20 @@ function SearchInput() {
       />
       <input
         type="search"
-        aria-label={t('common.search')}
+        aria-label={catalog ? t('catalog.searchLabel') : t('common.search')}
+        aria-describedby={catalog ? 'top-search-hint' : undefined}
+        title={catalog ? t('catalog.searchHint') : undefined}
+        maxLength={catalog ? MAX_SEARCH_LENGTH : undefined}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={t('topBar.searchPlaceholder')}
+        placeholder={catalog ? t('catalog.searchPlaceholder') : t('topBar.searchPlaceholder')}
         className="w-full bg-surface-muted border border-line rounded-md pl-10 pr-4 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700 transition"
       />
+      {catalog && (
+        <span id="top-search-hint" className="sr-only">
+          {t('catalog.searchHint')}
+        </span>
+      )}
     </div>
   );
 }
@@ -49,7 +58,7 @@ export function TopBar() {
         <Menu size={20} aria-hidden />
       </button>
 
-      <div className="flex-1 min-w-0">{isSearchablePath(pathname) && <SearchInput />}</div>
+      <div className="flex-1 min-w-0">{isSearchablePath(pathname) && <SearchInput pathname={pathname} />}</div>
 
       <div className="flex items-center gap-2 sm:gap-4">
         <ThemeToggle />
