@@ -14,7 +14,9 @@ export function Sidebar() {
   const close = () => setOpen(false);
   const modules = useSessionStore((s) => s.modules);
   const isGuest = useSessionStore((s) => s.session?.user.accountType === 'guest');
-  const visible = (item: NavItem) => (isGuest && item.guestLocal) || isModuleAccessible(modules, item.module);
+  const isAdmin = useSessionStore((s) => s.session?.user.role === 'admin');
+  const visible = (item: NavItem) =>
+    (!item.adminOnly || isAdmin) && ((isGuest && item.guestLocal) || isModuleAccessible(modules, item.module));
 
   useEffect(() => {
     if (!open) return;

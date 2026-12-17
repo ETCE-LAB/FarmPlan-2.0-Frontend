@@ -186,3 +186,91 @@ export async function fetchAllPages<T>(
     if (result.data.items.length < pageSize || items.length >= result.data.total) return { ok: true, data: items };
   }
 }
+
+export interface UploadOptions<T> {
+  schema: z.ZodType<T>;
+  /** Bytes sent so far and the total; called while the body is transferred. */
+  onProgress?: (loaded: number, total: number) => void;
+  signal?: AbortSignal;
+  /** Overall limit; large dataset files need far more than the JSON default. */
+  timeoutMs?: number;
+}
+
+/**
+ * Sends a file as the raw `PUT` body. Uses XMLHttpRequest because `fetch` reports no upload progress.
+ * Shares the session handling of `apiRequest`: one token refresh and retry on 401.
+ */
+export async function apiUpload<T>(path: string, file: Blob, options: UploadOptions<T>): Promise<ApiResult<T>> {
+  const token = authHooks.getToken();
+  const first = await sendUpload(path, file, options, token);
+  if (!(first.status === 401 && token)) return first.result;
+  const renewed = await authHooks.refresh();
+  if (!renewed) {
+    authHooks.onUnauthorized();
+    return first.result;
+  }
+  const second = await sendUpload(path, file, options, renewed);
+  if (second.status === 401) authHooks.onUnauthorized();
+  return second.result;
+}
+
+function sendUpload<T>(
+  path: string,
+  file: Blob,
+  { schema, onProgress, signal, timeoutMs = 60 * 60_000 }: UploadOptions<T>,
+  token: string | null,
+): Promise<{ result: ApiResult<T>; status?: number }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+    const finish = (value: { result: ApiResult<T>; status?: number }) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      resolve(value);
+    };
+    const onAbort = () => xhr.abort();
+    if (signal?.aborted) {
+      finish({ result: { ok: false, error: 'aborted' } });
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    xhr.open('PUT', `${API_BASE_URL}${path}`);
+    xhr.timeout = timeoutMs;
+    xhr.withCredentials = false;
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+    }
+    xhr.onerror = () => finish({ result: { ok: false, error: 'network' } });
+    xhr.ontimeout = () => finish({ result: { ok: false, error: 'timeout' } });
+    xhr.onabort = () => finish({ result: { ok: false, error: 'aborted' } });
+    xhr.onload = () => {
+      const { status } = xhr;
+      let json: unknown;
+      try {
+        json = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
+      } catch {
+        json = undefined;
+      }
+      if (status < 200 || status >= 300) {
+        const envelope = errorEnvelopeSchema.safeParse(json);
+        const details = envelope.success ? envelope.data.error.details.map((d) => d.code) : [];
+        finish({
+          status,
+          result: { ok: false, error: statusToError(status), status, ...(details.length ? { details } : {}) },
+        });
+        return;
+      }
+      const parsed = schema.safeParse(json);
+      finish({
+        status,
+        result: parsed.success ? { ok: true, data: parsed.data } : { ok: false, error: 'invalidResponse', status },
+      });
+    };
+    xhr.send(file);
+  });
+}
