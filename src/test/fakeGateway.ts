@@ -67,6 +67,15 @@ class FakeGateway {
 
   catalogPlants: Json[] = [];
   catalogVersion = 'v1';
+  /** Catalog import administration (admin only), like backend ADR 0012. */
+  dataSources: Json[] = [];
+  datasets: Json[] = [];
+  importJobs: Json[] = [];
+  uploads: { role: string; fileName: string; sizeBytes: number; contentType: string }[] = [];
+  /** Keeps new import jobs running instead of finishing them on the first status poll. */
+  holdImportJobs = false;
+  /** Error code the next finishing import job fails with; `null` lets it succeed. */
+  nextJobError: string | null = null;
   private failures: { status: number; details: string[]; path?: string }[] = [];
   private counter = 0;
 
@@ -85,6 +94,12 @@ class FakeGateway {
     this.publicRegistrationEnabled = true;
     this.catalogPlants = structuredClone(CATALOG_PLANTS);
     this.catalogVersion = 'v1';
+    this.dataSources = structuredClone(DATA_SOURCES);
+    this.datasets = [];
+    this.importJobs = [];
+    this.uploads = [];
+    this.holdImportJobs = false;
+    this.nextJobError = null;
     const now = new Date().toISOString();
     for (const farm of INITIAL_FARMS) {
       this.farms.set(
@@ -171,6 +186,144 @@ class FakeGateway {
     if (!data || Object.keys(data).some((k) => !FIELD_KEYS.has(k))) return true;
     if (!partial && (!data.name || !data.geometry)) return true;
     return data.soilType === '' || (partial && Object.keys(data).length === 0);
+  }
+
+  /** Admin endpoints of the catalog import flow; `null` for every other path. */
+  private catalogAdmin(path: string, method: string, body: Json | undefined, url: URL, init: RequestInit) {
+    const adminPaths = /^\/api\/v1\/catalog\/(data-sources|uploads|datasets|imports)(\/|$)/;
+    if (!adminPaths.test(path)) return null;
+    const token = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '');
+    const account = this.accounts.find((a) => a.user.id === (token ? this.tokens.get(token) : undefined));
+    if (!account) return error(401);
+    if (account.user.role !== 'admin') return error(403);
+
+    if (path === '/api/v1/catalog/data-sources' && method === 'GET') {
+      return json(200, {
+        data: this.dataSources.map((source) => {
+          const own = this.datasets.filter((d) => d.source === source.code);
+          const latest = own.at(-1);
+          return {
+            source,
+            datasetCount: own.length,
+            latestDatasetId: latest?.id ?? '',
+            latestDatasetStatus: latest?.status ?? '',
+            latestRegisteredAt: latest?.registeredAt ?? '',
+          };
+        }),
+        adapters: [
+          { name: 'treeline', roles: ['records'], fileFormat: 'csv' },
+          { name: 'trefle', roles: ['summary', 'detail'], fileFormat: 'json' },
+        ],
+      });
+    }
+    if (path === '/api/v1/catalog/uploads' && method === 'PUT') {
+      const role = url.searchParams.get('role') ?? '';
+      const file = init.body as Blob;
+      this.uploads.push({
+        role,
+        fileName: url.searchParams.get('fileName') ?? '',
+        sizeBytes: file.size,
+        contentType: new Headers(init.headers).get('Content-Type') ?? '',
+      });
+      const uploadId = `upload-${this.uploads.length}`;
+      return json(201, {
+        uploadId,
+        adapter: url.searchParams.get('adapter'),
+        role,
+        path: `uploads/${uploadId}/${role}.json`,
+        sha256: 'a'.repeat(64),
+        sizeBytes: file.size,
+        fileName: url.searchParams.get('fileName'),
+      });
+    }
+    if (path === '/api/v1/catalog/datasets' && method === 'POST') {
+      if (this.datasets.some((d) => d.source === body?.source && d.versionLabel === body?.versionLabel)) {
+        return error(409, ['dataset_exists']);
+      }
+      const dataset = {
+        ...body,
+        id: `dataset-${this.datasets.length + 1}`,
+        status: 'registered',
+        registeredAt: '2026-12-17T10:00:00Z',
+      };
+      this.datasets.push(dataset);
+      return json(201, dataset);
+    }
+    if (path === '/api/v1/catalog/datasets' && method === 'GET') {
+      return json(200, { data: this.datasets, pagination: { pageSize: 200, nextPageToken: '', hasMore: false } });
+    }
+    const start = /^\/api\/v1\/catalog\/datasets\/([^/]+)\/imports$/.exec(path);
+    if (start && method === 'POST') {
+      const dataset = this.datasets.find((d) => d.id === start[1]);
+      if (!dataset) return error(404);
+      if (this.importJobs.some((j) => j.datasetId === dataset.id && ['queued', 'running'].includes(String(j.status)))) {
+        return error(409, ['active_job_exists']);
+      }
+      const job = {
+        id: `job-${this.importJobs.length + 1}`,
+        kind: body?.reprocess ? 'reprocess' : 'import',
+        datasetId: dataset.id,
+        status: 'queued',
+        stage: '',
+        progress: { recordsRead: 0, recordsWritten: 0, recordsUnchanged: 0, recordsFailed: 0, recordsTotal: 0 },
+        cancelRequested: false,
+        errorCode: '',
+        errorMessage: '',
+        createdAt: `2026-12-17T10:0${this.importJobs.length}:00Z`,
+        finishedAt: '',
+        catalogVersion: '',
+        options: { skip_publish: body?.skipPublish ? 'true' : 'false' },
+      };
+      this.importJobs.push(job);
+      return json(202, job);
+    }
+    if (path === '/api/v1/catalog/imports' && method === 'GET') {
+      const newest = [...this.importJobs].reverse();
+      const offset = Number(url.searchParams.get('pageToken') || 0);
+      const size = Number(url.searchParams.get('pageSize') || 50);
+      const items = newest.slice(offset, offset + size);
+      const hasMore = offset + size < newest.length;
+      return json(200, {
+        data: items,
+        pagination: { pageSize: size, nextPageToken: hasMore ? String(offset + size) : '', hasMore },
+      });
+    }
+    const jobPath = /^\/api\/v1\/catalog\/imports\/([^/]+)(\/cancel)?$/.exec(path);
+    const job = jobPath ? this.importJobs.find((j) => j.id === jobPath[1]) : undefined;
+    if (jobPath && !job) return error(404);
+    if (job && jobPath?.[2] && method === 'POST') {
+      if (!['queued', 'running'].includes(String(job.status))) return error(409, ['job_finished']);
+      Object.assign(job, { cancelRequested: true });
+      return json(200, job);
+    }
+    if (job && method === 'GET') {
+      this.advanceJob(job);
+      return json(200, job);
+    }
+    return error(404);
+  }
+
+  /** Simulated worker: a job finishes on its first status poll unless jobs are held. */
+  private advanceJob(job: Json) {
+    if (!['queued', 'running'].includes(String(job.status))) return;
+    const progress = { recordsRead: 6, recordsWritten: 6, recordsUnchanged: 0, recordsFailed: 0, recordsTotal: 6 };
+    if (this.holdImportJobs) {
+      Object.assign(job, { status: 'running', stage: 'normalize', progress });
+      return;
+    }
+    const dataset = this.datasets.find((d) => d.id === job.datasetId)!;
+    const dryRun = (job.options as Record<string, string>).skip_publish === 'true';
+    if (job.cancelRequested) {
+      Object.assign(job, { status: 'cancelled' });
+    } else if (this.nextJobError) {
+      Object.assign(job, { status: 'failed', errorCode: this.nextJobError, errorMessage: 'Synthetic failure.' });
+      dataset.status = 'failed';
+      this.nextJobError = null;
+    } else {
+      Object.assign(job, { status: 'succeeded', progress, catalogVersion: dryRun ? '' : 'v2' });
+      dataset.status = dryRun ? 'validated' : 'imported';
+    }
+    Object.assign(job, { stage: '', finishedAt: '2026-12-17T10:30:00Z' });
   }
 
   private catalogRead(path: string, url: URL): Response {
@@ -334,6 +487,9 @@ class FakeGateway {
       this.refreshCookie = null;
       return new Response(null, { status: 204 });
     }
+
+    const admin = this.catalogAdmin(path, method, body, url, init);
+    if (admin) return admin;
 
     if (path.startsWith('/api/v1/catalog/')) {
       const bearer = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '');
@@ -508,9 +664,101 @@ function error(status: number, details: string[] = []) {
   });
 }
 
+const DATA_SOURCES: Json[] = [
+  {
+    code: 'official',
+    name: 'FarmPlan curated catalog data',
+    kind: 'official',
+    priority: 100,
+    license: '',
+    licenseUrl: '',
+    attribution: 'FarmPlan catalog administrators',
+    homepageUrl: '',
+    redistributionAllowed: true,
+  },
+  {
+    code: 'trefle',
+    name: 'Trefle plant dataset export',
+    kind: 'external_dataset',
+    priority: 50,
+    license: '',
+    licenseUrl: '',
+    attribution: 'Trefle (trefle.io) and its upstream sources',
+    homepageUrl: 'https://trefle.io',
+    redistributionAllowed: false,
+  },
+  {
+    code: 'user',
+    name: 'Private and unverified user data',
+    kind: 'user',
+    priority: 10,
+    license: '',
+    licenseUrl: '',
+    attribution: '',
+    homepageUrl: '',
+    redistributionAllowed: false,
+  },
+];
+
 export const gateway = new FakeGateway();
+
+/**
+ * Minimal XMLHttpRequest stand-in for `apiUpload`: routes the request through the fake gateway and
+ * reports the whole body as uploaded before answering.
+ */
+export class FakeXMLHttpRequest {
+  static instances: FakeXMLHttpRequest[] = [];
+  upload: { onprogress: ((event: { loaded: number; total: number; lengthComputable: boolean }) => void) | null } = {
+    onprogress: null,
+  };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  timeout = 0;
+  withCredentials = false;
+  status = 0;
+  responseText = '';
+  method = '';
+  url = '';
+  headers: Record<string, string> = {};
+  private aborted = false;
+
+  constructor() {
+    FakeXMLHttpRequest.instances.push(this);
+  }
+
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+
+  send(body: Blob) {
+    void (async () => {
+      await Promise.resolve();
+      if (this.aborted) return;
+      this.upload.onprogress?.({ loaded: body.size, total: body.size, lengthComputable: true });
+      const response = await gateway.fetch(this.url, { method: this.method, headers: this.headers, body });
+      if (this.aborted) return;
+      this.status = response.status;
+      this.responseText = await response.text();
+      this.onload?.();
+    })();
+  }
+
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+  }
+}
 
 export function installFakeGateway() {
   gateway.reset();
+  FakeXMLHttpRequest.instances = [];
   vi.stubGlobal('fetch', gateway.fetch);
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest);
 }
