@@ -10,8 +10,10 @@ export function RequireAuth({
   children,
   guestTitle,
   guestMessage,
+  allowGuest = false,
 }: {
   children: ReactNode;
+  allowGuest?: boolean;
   /** Shown to guest sessions instead of the page; defaults to the farm wording. */
   guestTitle?: string;
   guestMessage?: string;
@@ -28,7 +30,7 @@ export function RequireAuth({
     const from = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?from=${encodeURIComponent(from)}`} replace />;
   }
-  if (session.user.accountType === 'guest') {
+  if (session.user.accountType === 'guest' && !allowGuest) {
     return (
       <>
         <PageHeader title={guestTitle ?? t('nav.farms.title')} />

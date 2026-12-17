@@ -108,7 +108,7 @@ export const en: LocaleShape<typeof de> = {
   auth: {
     continueAsGuest: 'Continue as guest',
     guestHint:
-      'Without an account you can use the plant catalog. Farms and fields need an account. The guest session ends when the page is reloaded.',
+      'Without an account you can use the plant catalog and create farms. Guest farms are stored only in this browser, not on the server. The guest session ends when the page is reloaded; your farms are back the next time you continue as guest in this browser.',
     restoring: 'Checking sign-in …',
     title: 'Sign in',
     registerTitle: 'Create account',
@@ -633,6 +633,15 @@ export const en: LocaleShape<typeof de> = {
       newerVersion: 'The backup was created by a newer FarmPlan version.',
       brokenReferences: 'The backup is incomplete (fields or plans without their farm).',
     },
+  },
+  guest: {
+    noticeTitle: 'Guest mode: data only in this browser',
+    noticeText:
+      'Your farms and fields are not stored on the server, only locally in this browser. They are lost when browser data is cleared, in a private window, or on another device. Download your data as a backup regularly.',
+    noticeAccount: 'With an account your farms are stored permanently; you can import a backup there under Settings.',
+    register: 'Create account',
+    download: 'Download data',
+    storageFailed: 'Your data could not be saved in the browser. Please download it as a backup now.',
   },
   settings: {
     preferencesTitle: 'Display & Language',

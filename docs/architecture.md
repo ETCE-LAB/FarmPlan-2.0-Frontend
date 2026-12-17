@@ -13,7 +13,7 @@ This document separates the **current state**, verified against the code on Nove
 
 ### Data
 
-**Backend-connected:** authentication, account management, guest sessions, module access, the published plant catalog, and farms with their fields and boundary ([ADR 0007](decisions/0007-session-and-server-data-sync.md)).
+**Backend-connected:** authentication, account management, guest sessions, module access, the published plant catalog, and farms with their fields and boundary ([ADR 0007](decisions/0007-session-and-server-data-sync.md)). Guest farms are the exception: they stay in the browser's `localStorage` (`src/store/guestFarms.ts`) and never reach the server.
 
 - `src/lib/api/client.ts` is the only place that calls `fetch`: base URL from `VITE_API_BASE_URL` (default `/api`), a 10-second timeout, abort signals, typed error codes, and zod validation of every response. `auth.ts`, `account.ts`, `modules.ts`, and `farms.ts` in `src/lib/api` map the gateway contract (`/api/v1/auth/*`, `/api/v1/users/me`, `/api/v1/modules`, `/api/v1/farms`, `/api/v1/farms/{id}/fields`, `/api/v1/fields/{id}`, backend `990a964`) to the frontend types. Paginated lists are read completely with `fetchAllPages`.
 - `useSessionStore` keeps the access token and profile in memory only. At startup `restoreSession()` renews the session through the gateway's `HttpOnly` refresh cookie; a `401` triggers one refresh and a retry, and signs the user out if that fails. It also holds the account's module access from `/api/v1/modules`, which the sidebar uses to hide pages the account cannot use. `src/store/account.ts` coordinates profile, password, and account deletion with the session.
@@ -79,7 +79,7 @@ The three `/farms` routes require an account (`RequireAuth`) and redirect to `/l
 ## Target
 
 - **Backend integration:** all domain data comes from the FarmPlan API gateway; today this is true for farms and fields only ([ETCE-LAB/FarmPlan-2.0-Backend](https://github.com/ETCE-LAB/FarmPlan-2.0-Backend)) through one API client with zod-validated responses ([ADR 0004](decisions/0004-api-contracts-and-error-handling.md)). Server data moves to a data-fetching layer; Zustand keeps device and UI state ([ADR 0003](decisions/0003-client-state-and-data-fetching.md)).
-- **Authentication:** login, registration, guest sessions, session refresh, server-side logout, protected routes, and account management exist. Guest sessions end with the page, because the gateway issues no refresh cookie for them.
+- **Authentication:** login, registration, guest sessions, session refresh, server-side logout, protected routes, and account management exist. Guest sessions end with the page, because the gateway issues no refresh cookie for them; guests can still manage farms, which are kept only in this browser and come back with the next guest session.
 - **Third-party data** (soil, weather, solar, geocoding, plant images) through backend adapters, not direct browser calls.
 - **Planning:** plant templates, crop placement, and optimizer results on the map, restoring the legacy capabilities listed in the [parity inventory](legacy-feature-parity.md).
 - **Delivery:** CI on every PR, branch protection, semantic-release from `main`, and the image built for Docker Compose and Helm ([ADR 0006](decisions/0006-quality-gates-and-dev-promotion.md)).

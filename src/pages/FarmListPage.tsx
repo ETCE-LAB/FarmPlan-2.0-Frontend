@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { ChevronRight, Plus, Tractor } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@farm/components/shared/PageHeader';
+import { GuestDataNotice } from '@farm/components/farms/GuestDataNotice';
 import { Card } from '@farm/components/ui/Card';
 import { Button } from '@farm/components/ui/Button';
 import { Badge } from '@farm/components/ui/Badge';
@@ -43,6 +44,8 @@ export default function FarmListPage() {
           </Link>
         }
       />
+
+      <GuestDataNotice />
 
       {status === 'error' && error ? (
         <Card>

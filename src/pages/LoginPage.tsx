@@ -77,8 +77,8 @@ export default function LoginPage() {
       return;
     }
     setSession(result.data);
-    // Farm pages need an account, so a guest starts on the overview instead of the requested page.
-    navigate('/', { replace: true });
+
+    navigate(safeRedirectPath(searchParams.get('from')), { replace: true });
   };
 
   const switchMode = () => {

@@ -36,3 +36,12 @@ This record complements, and does not replace, the mandatory commit trailers and
 - **Assistance:** Moved the plant search from a field on the catalog page into the top bar, where the other list pages search, with the catalog label, hint, and length limit on `/plants`; added code comments; documented the backend-connected plant catalog. Model attribution for the catalog implementation in commits `8621fc7` and `8290b75` is not recorded here and must be added by the maintainer if it was AI-assisted.
 - **Human review:** Pending maintainer review.
 - **Validation:** `npm run check` (prettier, oxlint, typecheck, 360 Vitest tests in 30 files) and `npm run build` passed. Not run against the Compose stack; Playwright not run.
+
+## 2026-12-17 — Guest farm boundary fix, guest farm documentation
+
+- **AI-assisted:** yes.
+- **Provider/model:** Anthropic Claude Opus 5.5 (`claude-opus-5-5`) via Claude Code.
+- **Scope:** `src/store/farmSync.ts` (`saveFarmBoundary`), `docs/decisions/0007-session-and-server-data-sync.md`, `docs/architecture.md`, and this record.
+- **Assistance:** Fixed guest sessions sending the farm boundary to the gateway, which rejected it and rolled the local boundary back (failing `guestFarms.test.ts`); documented guest farms in ADR 0007 and the architecture. Model attribution for the guest farm implementation in commit `35ddf24` is not recorded here and must be added by the maintainer if it was AI-assisted.
+- **Human review:** Pending maintainer review.
+- **Validation:** `npm run check` (prettier, oxlint, typecheck, 367 Vitest tests in 31 files) and `npm run build` passed. Not run against the Compose stack; Playwright not run.

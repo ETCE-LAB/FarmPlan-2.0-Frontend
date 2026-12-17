@@ -13,7 +13,8 @@ export function Sidebar() {
   const setOpen = useUiStore((s) => s.setSidebarOpen);
   const close = () => setOpen(false);
   const modules = useSessionStore((s) => s.modules);
-  const visible = (item: NavItem) => isModuleAccessible(modules, item.module);
+  const isGuest = useSessionStore((s) => s.session?.user.accountType === 'guest');
+  const visible = (item: NavItem) => (isGuest && item.guestLocal) || isModuleAccessible(modules, item.module);
 
   useEffect(() => {
     if (!open) return;

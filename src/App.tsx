@@ -7,6 +7,9 @@ import { ConfirmDialogHost } from '@farm/components/shared/ConfirmDialogHost';
 import { Toaster } from '@farm/components/shared/Toaster';
 import { RequireAuth } from '@farm/components/shared/RequireAuth';
 import { loadFarms, resetFarmSync } from '@farm/store/farmSync';
+import { persistGuestFarms } from '@farm/store/guestFarms';
+import { showToast } from '@farm/store/useUiStore';
+import i18n from '@farm/i18n';
 import { useFarmStore } from '@farm/store/useFarmStore';
 import { loadModules, useSessionStore } from '@farm/store/useSessionStore';
 import { useSetupStore } from '@farm/store/useSetupStore';
@@ -38,9 +41,14 @@ function useServerData() {
     if (!userId) return;
     const controller = new AbortController();
     void loadModules(controller.signal);
-    // Guests cannot store farms; asking would only produce a 403.
-    if (!isGuest) void loadFarms(controller.signal);
-    return () => controller.abort();
+    void loadFarms(controller.signal);
+    const stopPersisting = isGuest
+      ? persistGuestFarms(() => showToast({ tone: 'error', message: i18n.t('guest.storageFailed') }))
+      : undefined;
+    return () => {
+      controller.abort();
+      stopPersisting?.();
+    };
   }, [userId, isGuest]);
 }
 
@@ -86,7 +94,7 @@ export default function App() {
                 <Route
                   path="/farms"
                   element={
-                    <RequireAuth>
+                    <RequireAuth allowGuest>
                       <FarmListPage />
                     </RequireAuth>
                   }
@@ -94,7 +102,7 @@ export default function App() {
                 <Route
                   path="/farms/new"
                   element={
-                    <RequireAuth>
+                    <RequireAuth allowGuest>
                       <FarmCreatePage />
                     </RequireAuth>
                   }
@@ -102,7 +110,7 @@ export default function App() {
                 <Route
                   path="/farms/:farmId"
                   element={
-                    <RequireAuth>
+                    <RequireAuth allowGuest>
                       <FarmDetailPage />
                     </RequireAuth>
                   }

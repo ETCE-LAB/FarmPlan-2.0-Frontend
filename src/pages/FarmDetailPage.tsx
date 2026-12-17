@@ -4,6 +4,7 @@ import type { MultiPolygon, Polygon } from 'geojson';
 import { Download, Layers, MapPin, Save, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@farm/components/shared/PageHeader';
+import { GuestDataNotice } from '@farm/components/farms/GuestDataNotice';
 import { Card } from '@farm/components/ui/Card';
 import { Button } from '@farm/components/ui/Button';
 import { FarmMetaFields } from '@farm/components/farms/FarmMetaFields';
@@ -260,6 +261,8 @@ export default function FarmDetailPage() {
           </Button>
         }
       />
+
+      <GuestDataNotice />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-4 space-y-6">
