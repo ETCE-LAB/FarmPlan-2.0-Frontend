@@ -27,3 +27,12 @@ This record complements, and does not replace, the mandatory commit trailers and
 - **Assistance:** Implemented the API client, login and session handling, server sync for farms and fields, the fake gateway for tests, and the documentation, following maintainer decisions on state management, required owner data, and login-only farm access; adapted to the reworked gateway contract (backend `990a964`), which moved token storage from `sessionStorage` to memory plus the refresh cookie; then covered the rest of the gateway: atomic GeoJSON imports, field crop/irrigation/spacing, the account page, farm boundary drawing with server metrics, guest sessions, and module-based navigation; added the hardiness-zone filter from a zone upwards, the zone column and legend dialog with a farm zone map in the plant catalog, and wired the maintainer's logo into the favicon, sidebar, and README.
 - **Human review:** Pending maintainer review.
 - **Validation:** `npm run check` (prettier, oxlint, typecheck, 309 Vitest tests in 26 files) and `npm run build` passed. Recorded list fixtures and the frontend's farm, boundary, and field request bodies were validated against the gateway's pydantic models from backend commit `990a964`. An earlier version against backend `d8f096a` was run manually by the maintainer against the Compose stack; the current version has not been run against the stack.
+
+## 2026-12-17 — Plant search in the top bar, catalog documentation
+
+- **AI-assisted:** yes.
+- **Provider/model:** Anthropic Claude Opus 5.5 (`claude-opus-5-5`) via Claude Code.
+- **Scope:** `src/components/shared/TopBar.tsx`, `src/config/navigation.ts`, `src/pages/PlantsPage.tsx`, `src/pages/PlantsPage.test.tsx`, `README.md`, `docs/architecture.md`, `docs/development.md`, `docs/roadmap.md`, `docs/legacy-feature-parity.md`, and this record.
+- **Assistance:** Moved the plant search from a field on the catalog page into the top bar, where the other list pages search, with the catalog label, hint, and length limit on `/plants`; added code comments; documented the backend-connected plant catalog. Model attribution for the catalog implementation in commits `8621fc7` and `8290b75` is not recorded here and must be added by the maintainer if it was AI-assisted.
+- **Human review:** Pending maintainer review.
+- **Validation:** `npm run check` (prettier, oxlint, typecheck, 360 Vitest tests in 30 files) and `npm run build` passed. Not run against the Compose stack; Playwright not run.

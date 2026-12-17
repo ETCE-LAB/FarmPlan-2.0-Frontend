@@ -11,8 +11,8 @@ const ROUTES = [
   ['/farms', 'Farmen & Schläge'],
   ['/farms/new', 'Neue Farm'],
   ['/farms/farm-1', 'Gutshof Neorx'],
-  ['/plants', 'Pflanzen-Datenbank (Syntropie)'],
-  ['/plants/p-1', 'Echte Walnuss'],
+  ['/plants', 'Pflanzenkatalog'],
+  ['/plants/pl-apple', 'Apfel'],
   ['/settings', 'System & Einstellungen'],
   ['/gibt-es-nicht', 'Seite nicht gefunden'],
   ['/farms/unbekannt', 'Seite nicht gefunden'],
@@ -34,7 +34,7 @@ describe('App routes', () => {
   it('sets the document title from the page heading', async () => {
     renderWithRouter(<App />, { route: '/plants' });
     await screen.findByRole('heading', { level: 1 });
-    expect(document.title).toBe('Pflanzen-Datenbank (Syntropie) · FarmPlan');
+    expect(document.title).toBe('Pflanzenkatalog · FarmPlan');
   });
 
   it('shows the search only on list pages and writes it into the URL', async () => {
@@ -46,7 +46,7 @@ describe('App routes', () => {
   });
 
   it('hides the search on detail pages', async () => {
-    renderWithRouter(<App />, { route: '/plants/p-1' });
+    renderWithRouter(<App />, { route: '/plants/pl-apple' });
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });

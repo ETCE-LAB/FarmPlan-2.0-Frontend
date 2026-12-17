@@ -3,6 +3,7 @@ import { INITIAL_FARMS, INITIAL_FIELDS } from '@farm/data/mockData';
 import type { SessionUser } from '@farm/lib/api/auth';
 import { toApiFarm, toApiFieldInput } from '@farm/lib/api/farms';
 import { polygonAreaM2 } from '@farm/lib/geo';
+import { CATALOG_PLANTS } from './catalogFixtures';
 import type { Polygon } from 'geojson';
 
 /*
@@ -56,11 +57,16 @@ class FakeGateway {
   /** User ID whose refresh cookie the "browser" currently holds. */
   refreshCookie: string | null = null;
   requests: RecordedRequest[] = [];
+
+  urls: string[] = [];
   /** First-start setup state, like Identity's `identity_instance` row. */
   setupRequired = false;
   /** Non-empty when the instance is configured with `SETUP_TOKEN`. */
   setupToken = '';
   publicRegistrationEnabled = true;
+
+  catalogPlants: Json[] = [];
+  catalogVersion = 'v1';
   private failures: { status: number; details: string[]; path?: string }[] = [];
   private counter = 0;
 
@@ -68,6 +74,7 @@ class FakeGateway {
     this.farms.clear();
     this.fields.clear();
     this.requests = [];
+    this.urls = [];
     this.failures = [];
     this.counter = 0;
     this.accounts = [{ user: TEST_USER, password: TEST_PASSWORD }];
@@ -76,6 +83,8 @@ class FakeGateway {
     this.setupRequired = false;
     this.setupToken = '';
     this.publicRegistrationEnabled = true;
+    this.catalogPlants = structuredClone(CATALOG_PLANTS);
+    this.catalogVersion = 'v1';
     const now = new Date().toISOString();
     for (const farm of INITIAL_FARMS) {
       this.farms.set(
@@ -164,12 +173,91 @@ class FakeGateway {
     return data.soilType === '' || (partial && Object.keys(data).length === 0);
   }
 
+  private catalogRead(path: string, url: URL): Response {
+    if (!this.catalogVersion) return error(404);
+    const params = url.searchParams;
+    const textOf = (plant: Json, code: string) =>
+      (plant.properties as Json[]).find((p) => p.code === code && p.known)?.value as unknown;
+
+    if (path === '/api/v1/catalog/filter-options') {
+      const facet = params.get('facet') ?? 'family';
+      const counts = new Map<string, number>();
+      for (const plant of this.catalogPlants) {
+        const value = facet === 'family' ? plant.family : textOf(plant, facet);
+        if (typeof value === 'string' && value) counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+      const options = [...counts.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+      return json(200, {
+        data: options.map(([value, plantCount]) => ({ value, plantCount })),
+        pagination: { pageSize: options.length, nextPageToken: '', hasMore: false },
+        catalogVersion: this.catalogVersion,
+        facet,
+      });
+    }
+
+    const detail = /^\/api\/v1\/catalog\/plants\/([^/]+)$/.exec(path);
+    if (detail && detail[1] !== 'search') {
+      const found = this.catalogPlants.find((p) => p.id === decodeURIComponent(detail[1]));
+      return found ? json(200, found) : error(404);
+    }
+
+    if (path !== '/api/v1/catalog/plants' && path !== '/api/v1/catalog/plants/search') return error(404);
+    const searching = path.endsWith('/search');
+    const q = (params.get('q') ?? '').toLowerCase();
+    if (searching && q.length < 2) return error(422);
+    const families = params.getAll('family');
+    const values = params.getAll('value').map((spec) => {
+      const [code, options] = [spec.slice(0, spec.indexOf(':')), spec.slice(spec.indexOf(':') + 1)];
+      return { code, options: options.split('|') };
+    });
+    let plants = this.catalogPlants.filter(
+      (p) =>
+        (!families.length || families.includes(p.family as string)) &&
+        values.every(({ code, options }) => options.includes(textOf(p, code) as string)) &&
+        (!searching ||
+          [p.scientificName, p.commonName, ...(p.names as Json[]).map((n) => n.name)].some((n) =>
+            String(n).toLowerCase().includes(q),
+          )),
+    );
+    plants = [...plants].sort((a, b) => String(a.scientificName).localeCompare(String(b.scientificName)));
+    if (params.get('orderBy') === '-scientific_name') plants.reverse();
+
+    const binding = new URLSearchParams(params);
+    binding.delete('pageToken');
+    binding.delete('includeTotal');
+    binding.delete('version');
+    const bound = `${path}?${binding.toString()}@${this.catalogVersion}`;
+    let offset = 0;
+    const pageToken = params.get('pageToken');
+    if (pageToken) {
+      const decoded = JSON.parse(atob(pageToken)) as { offset: number; bound: string };
+      if (decoded.bound !== bound || params.get('version') !== this.catalogVersion) {
+        return error(400, ['invalid_page_token']);
+      }
+      offset = decoded.offset;
+    }
+    const pageSize = Math.min(Number(params.get('pageSize')) || 50, 200);
+    const items = plants.slice(offset, offset + pageSize);
+    const hasMore = offset + pageSize < plants.length;
+    return json(200, {
+      data: searching ? items.map((p) => ({ ...p, score: 50, matchType: 'prefix' })) : items,
+      pagination: {
+        pageSize,
+        nextPageToken: hasMore ? btoa(JSON.stringify({ offset: offset + pageSize, bound })) : '',
+        hasMore,
+        ...(params.get('includeTotal') === 'true' ? { totalCount: plants.length } : {}),
+      },
+      catalogVersion: this.catalogVersion,
+    });
+  }
+
   fetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = new URL(typeof input === 'string' ? input : input.toString(), 'http://localhost');
     const method = (init.method ?? 'GET').toUpperCase();
     const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Json) : undefined;
     const path = url.pathname;
     this.requests.push({ method, path, body });
+    this.urls.push(`${path}${url.search}`);
 
     const index = this.failures.findIndex((f) => !f.path || path.endsWith(f.path));
     if (index >= 0) {
@@ -245,6 +333,12 @@ class FakeGateway {
     if (path === '/api/v1/auth/logout' && method === 'POST') {
       this.refreshCookie = null;
       return new Response(null, { status: 204 });
+    }
+
+    if (path.startsWith('/api/v1/catalog/')) {
+      const bearer = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '');
+      if (bearer && !this.tokens.has(bearer)) return error(401);
+      if (method === 'GET') return this.catalogRead(path, url);
     }
 
     const token = new Headers(init.headers).get('Authorization')?.replace(/^Bearer /, '');

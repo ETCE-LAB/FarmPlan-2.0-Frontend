@@ -15,6 +15,7 @@ Priorities with acceptance criteria. The roadmap describes order, not a request 
 - Farms through `/api/v1/farms` and fields as their own resource instead of `localStorage`; existing local data can be imported from a backup (parity L5, L22).
 - Farm boundary drawing with server-computed area and perimeter (L6, L7); crop type, irrigation, and automatic spacing per field (L10); GeoJSON imports as one atomic request.
 - Account page with display name, password change, and account deletion; guest sessions; navigation follows `/api/v1/modules`.
+- Plant catalog read from `/api/v1/catalog`: server-side search from the top bar and keyset paging, family, growth habit, stratum, and hardiness zone facets, list and grid view, and a plant profile grouped by property category with provenance, names, distribution, and external references. Creating, editing, and deleting plants, data sources, and imports are not implemented yet (L2, L16 partial).
 
 ## P0 – Foundation and authentication
 
@@ -27,11 +28,10 @@ Priorities with acceptance criteria. The roadmap describes order, not a request 
 
 ## P1 – Backend data and GIS editor
 
-| Item                       | Acceptance criteria                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| Plant catalog from the API | Server-side search, filters, and pagination; full catalog instead of 8 demo species (L2, L16) |
-| Location search            | Search by coordinates or address through a backend geocoding adapter (L8)                     |
-| Plant images               | Images from the backend Media service with attribution (L17)                                  |
+| Item            | Acceptance criteria                                                       |
+| --------------- | ------------------------------------------------------------------------- |
+| Location search | Search by coordinates or address through a backend geocoding adapter (L8) |
+| Plant images    | Images from the backend Media service with attribution (L17)              |
 
 ## P2 – Planning and analysis
 

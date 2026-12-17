@@ -10,9 +10,45 @@ export const test = base.extend({
         ? route.fulfill({ json: { setupRequired: false, setupTokenRequired: false, publicRegistrationEnabled: true } })
         : route.fallback(),
     );
+    await page.route('**/api/v1/catalog/**', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/filter-options')) {
+        return route.fulfill({
+          json: { data: [], pagination: { pageSize: 0, nextPageToken: '', hasMore: false }, catalogVersion: 'v1' },
+        });
+      }
+      if (url.pathname.endsWith(`/plants/${E2E_PLANT.id}`)) return route.fulfill({ json: E2E_PLANT });
+      if (/\/plants(\/search)?$/.test(url.pathname)) {
+        return route.fulfill({
+          json: {
+            data: [E2E_PLANT],
+            pagination: { pageSize: 24, nextPageToken: '', hasMore: false, totalCount: 1 },
+            catalogVersion: 'v1',
+          },
+        });
+      }
+      return route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'x', details: [] } } });
+    });
     await use(page);
   },
 });
+
+export const E2E_PLANT = {
+  id: 'pl-apple',
+  scientificName: 'Malus domestica',
+  commonName: 'Apple',
+  family: 'Rosaceae',
+  genus: 'Malus',
+  origin: 'imported',
+  visibility: 'public',
+  catalogVersion: 'v1',
+  sources: ['treeline'],
+  properties: [
+    { code: 'stratum', category: 'syntropic', known: true, value: 'High', unit: '', source: 'treeline' },
+    { code: 'max_height_cm', category: 'growth', known: true, value: 800, unit: 'cm', source: 'treeline' },
+  ],
+  names: [{ name: 'Apfel', kind: 'common', language: 'de', source: 'treeline' }],
+};
 
 export { expect };
 

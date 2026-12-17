@@ -50,4 +50,4 @@ docker run -p 8080:80 farmplan-frontend
 
 - No CI, no branch protection, no semantic-release.
 - No Playwright suite; `tsconfig.e2e.json` exists but is not referenced from `tsconfig.json` until `e2e/` exists.
-- Plans, plant catalog, soil, and yield are still demo data.
+- Plans, soil, and yield are still demo data.
