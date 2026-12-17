@@ -198,6 +198,8 @@ export function saveFarmBoundary(farmId: string, boundary: Farm['boundary']): Pr
   return enqueue(farmId, async (): Promise<ApiResult<void>> => {
     const owner = ownerId();
     if (!owner) return unauthenticated;
+    // Guest farms exist only in this browser; the optimistic local update above is the whole write.
+    if (isGuestSession()) return ok;
     const result = await farmsApi.updateFarmBoundary(owner, farmId, boundary);
     if (!result.ok) {
       if (store().farms.some((f) => f.id === farmId)) store().updateFarm(farmId, previous);
